@@ -1,4 +1,4 @@
-name = "sin-palabra"
+name = "juegos"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 

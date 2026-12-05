@@ -41,7 +41,13 @@ export class GameRoom {
 
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get("state");
-      if (saved && saved.code) this.state = saved;
+      if (saved && saved.code) {
+        this.state = saved;
+        // Al reconstruirse el objeto no queda ningún socket abierto: los
+        // jugadores se marcarán conectados de nuevo al reconectar.
+        for (const player of this.state.players) player.connected = false;
+        await ctx.storage.put("state", this.state);
+      }
     });
   }
 
