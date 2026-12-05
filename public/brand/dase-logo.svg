@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 48" width="168" height="48" role="img" aria-label="dase">
+  <defs>
+    <linearGradient id="dase-red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ef2b3a" />
+      <stop offset="1" stop-color="#c8102e" />
+    </linearGradient>
+  </defs>
+  <rect width="168" height="48" rx="12" fill="url(#dase-red)" />
+  <rect x="1" y="1" width="166" height="46" rx="11" fill="none" stroke="#ffffff" stroke-opacity="0.18" />
+  <text
+    x="84"
+    y="24"
+    text-anchor="middle"
+    dominant-baseline="central"
+    fill="#ffffff"
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif"
+    font-size="31"
+    font-weight="800"
+    letter-spacing="-0.7"
+  >dase</text>
+</svg>

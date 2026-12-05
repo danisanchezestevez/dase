@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI test</title>
+    <link rel="stylesheet" href="/public/sin-palabra/styles.css" />
+  </head>
+  <body>
+    <script>
+      (() => {
+        const pending = [];
+        let room = null;
+        let lastPair = null;
+
+        class Sock {
+          constructor() {
+            this.listeners = {};
+            this.buffer = [];
+            this.onSend = null;
+          }
+          accept() {}
+          send(data) {
+            const msg = JSON.parse(data);
+            if (this.onSend) this.onSend(msg);
+            else this.buffer.push(msg);
+          }
+          close(code) {
+            if (this.onClose) this.onClose(code);
+          }
+          addEventListener(type, fn) {
+            (this.listeners[type] ||= []).push(fn);
+          }
+          emit(type, event) {
+            for (const fn of this.listeners[type] || []) fn(event);
+          }
+        }
+
+        globalThis.WebSocketPair = class {
+          constructor() {
+            this[0] = new Sock();
+            this[1] = new Sock();
+            lastPair = this;
+          }
+        };
+
+        function makeServerSocket() {
+          lastPair = null;
+          try {
+            room
+              .fetch({
+                url: "http://test/ws?room=ABCD",
+                headers: { get: (k) => (k.toLowerCase() === "upgrade" ? "websocket" : null) },
+              })
+              .catch(() => {});
+          } catch {
+            /* ignore */
+          }
+          return lastPair[1];
+        }
+
+        class FakeWebSocket {
+          static OPEN = 1;
+
+          constructor(url) {
+            this.url = url;
+            this.readyState = 0;
+            this.onopen = null;
+            this.onmessage = null;
+            this.onclose = null;
+            this.onerror = null;
+            this._server = null;
+            const boot = () => setTimeout(() => this._boot(), 0);
+            if (room) boot();
+            else pending.push(boot);
+          }
+
+          _boot() {
+            const server = makeServerSocket();
+            this._server = server;
+            server.onSend = (msg) => {
+              if (this.onmessage) this.onmessage({ data: JSON.stringify(msg) });
+            };
+            this.readyState = 1;
+            if (this.onopen) this.onopen();
+            const buffered = server.buffer.splice(0);
+            for (const msg of buffered) server.onSend(msg);
+          }
+
+          send(data) {
+            if (this._server) this._server.emit("message", { data });
+          }
+
+          close() {
+            this.readyState = 3;
+            if (this._server) this._server.emit("close", {});
+            if (this.onclose) this.onclose({ code: 1000 });
+          }
+        }
+
+        window.WebSocket = FakeWebSocket;
+
+        window.__bootRoom = async () => {
+          const { GameRoom } = await import("/src/room.js");
+          const ctx = {
+            storage: { get: async () => null, put: async () => {} },
+            blockConcurrencyWhile: (fn) => fn(),
+          };
+          room = new GameRoom(ctx, {});
+          window.__room = room;
+          for (const fn of pending.splice(0)) fn();
+        };
+
+        window.__addPlayer = (id, name) => {
+          const server = makeServerSocket();
+          server.emit("message", { data: JSON.stringify({ type: "join", playerId: id, name }) });
+          return server;
+        };
+
+        window.__voteAs = (server, targetId) => {
+          server.emit("message", { data: JSON.stringify({ type: "vote", targetId }) });
+        };
+
+        try {
+          localStorage.setItem("sp_name", "Anfitrión");
+          localStorage.setItem("sp_player_id", "player-host");
+        } catch {
+          /* ignore */
+        }
+      })();
+    </script>
+
+    <script type="module">
+      const html = await (await fetch("/public/sin-palabra/index.html")).text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      document.body.innerHTML = doc.body.innerHTML;
+
+      const script = document.createElement("script");
+      script.src = "/public/sin-palabra/app.js";
+      const loaded = new Promise((resolve) => {
+        script.onload = resolve;
+      });
+      document.body.appendChild(script);
+      await loaded;
+      await window.__bootRoom();
+    </script>
+  </body>
+</html>

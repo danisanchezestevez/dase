@@ -1,0 +1,50 @@
+/* dase — cabecera de marca compartida por todos los juegos. */
+
+.brandbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 14px;
+}
+
+.brand {
+  display: inline-flex;
+  border-radius: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand:focus-visible {
+  outline: 2px solid #eef0f6;
+  outline-offset: 3px;
+}
+
+.brand-logo {
+  display: block;
+  height: 32px;
+  width: auto;
+}
+
+.brand-back {
+  color: #98a0b3;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.brand-back:hover {
+  color: #eef0f6;
+  background: #1d2030;
+}
+
+@media (max-width: 420px) {
+  .brand-logo {
+    height: 28px;
+  }
+}

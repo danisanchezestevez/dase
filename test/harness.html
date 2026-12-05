@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>test</title>
+  </head>
+  <body>
+    <pre id="out">running</pre>
+    <script type="module">
+      const results = [];
+      const ok = (name, cond, extra) => results.push({ name, pass: Boolean(cond), extra });
+
+      class FakeSocket {
+        constructor() {
+          this.sent = [];
+          this.listeners = {};
+          this.closed = false;
+          this.closedCode = null;
+        }
+        accept() {}
+        send(data) {
+          this.sent.push(JSON.parse(data));
+        }
+        close(code) {
+          this.closed = true;
+          this.closedCode = code;
+        }
+        addEventListener(type, fn) {
+          (this.listeners[type] ||= []).push(fn);
+        }
+        emit(type, event) {
+          for (const fn of this.listeners[type] || []) fn(event);
+        }
+        last() {
+          return this.sent[this.sent.length - 1];
+        }
+      }
+
+      let lastPair = null;
+      globalThis.WebSocketPair = class {
+        constructor() {
+          this[0] = new FakeSocket();
+          this[1] = new FakeSocket();
+          lastPair = this;
+        }
+      };
+
+      const storage = new Map();
+      const ctx = {
+        storage: {
+          get: async (key) => storage.get(key),
+          put: async (key, value) => {
+            storage.set(key, value);
+          },
+        },
+        blockConcurrencyWhile: (fn) => {
+          fn();
+        },
+      };
+
+      try {
+        const { GameRoom } = await import("../src/room.js");
+        const room = new GameRoom(ctx, {});
+
+        const players = [
+          { id: "player-ana", name: "Ana" },
+          { id: "player-luis", name: "Luis" },
+          { id: "player-marta", name: "Marta" },
+          { id: "player-jorge", name: "Jorge" },
+        ];
+        const handles = {};
+
+        for (const player of players) {
+          lastPair = null;
+          try {
+            await room.fetch({
+              url: "http://test/ws?room=ABCD",
+              headers: { get: (key) => (key.toLowerCase() === "upgrade" ? "websocket" : null) },
+            });
+          } catch {
+            /* el Response 101 no es válido en el navegador: la sala ya está montada */
+          }
+          const server = lastPair[1];
+          handles[player.id] = server;
+          server.emit("message", {
+            data: JSON.stringify({ type: "join", playerId: player.id, name: player.name }),
+          });
+        }
+
+        const view = (id) => handles[id].last();
+
+        const v1 = view("player-ana");
+        ok("lobby: fase", v1.phase === "lobby");
+        ok("lobby: 4 jugadores", v1.players.length === 4);
+        ok("lobby: anfitrión es quien creó", v1.you.isHost === true);
+        ok("lobby: sin palabra asignada", v1.you.word === null);
+
+        handles["player-ana"].emit("message", { data: JSON.stringify({ type: "start" }) });
+
+        const v2 = view("player-ana");
+        ok("juego: fase playing", v2.phase === "playing");
+        ok("juego: ronda 1", v2.round === 1);
+
+        const roles = players.map((p) => view(p.id).you.role);
+        const impostores = players.filter((p) => view(p.id).you.role === "impostor");
+        ok("juego: exactamente un impostor", impostores.length === 1, roles);
+
+        const words = players
+          .filter((p) => view(p.id).you.role === "word")
+          .map((p) => view(p.id).you.word);
+        ok("juego: misma palabra para todos", new Set(words).size === 1 && Boolean(words[0]));
+        ok("juego: impostor sin palabra", view(impostores[0].id).you.word === null);
+        ok("juego: no se filtra el impostor", v2.revealed === undefined && v2.players.every((p) => p.isImpostor === null));
+        ok("juego: pendientes 4", v2.pending.length === 4, v2.pending);
+
+        // El impostor no puede votarse a sí mismo.
+        handles[impostores[0].id].emit("message", {
+          data: JSON.stringify({ type: "vote", targetId: impostores[0].id }),
+        });
+        ok("voto: no auto-voto", handles[impostores[0].id].last().type === "error");
+
+        // Todos votan al impostor (el impostor vota a otro).
+        const noImpostores = players.filter((p) => p.id !== impostores[0].id);
+        for (const player of players) {
+          const target = player.id === impostores[0].id ? noImpostores[0].id : impostores[0].id;
+          handles[player.id].emit("message", {
+            data: JSON.stringify({ type: "vote", targetId: target }),
+          });
+        }
+
+        const v3 = view("player-ana");
+        ok("resultados: fase results", v3.phase === "results");
+        ok("resultados: pillado", v3.revealed.caught === true);
+        ok("resultados: 3 votos al impostor", v3.revealed.counts[impostores[0].id] === 3);
+        ok("resultados: 4 votos registrados", v3.revealed.votes.length === 4);
+        ok("resultados: palabra revelada", typeof v3.revealed.word === "string" && v3.revealed.word.length > 0);
+        ok("resultados: matriz con nombres", v3.revealed.votes.every((x) => x.voterName && x.targetName));
+
+        // Solo el anfitrión puede empezar la siguiente ronda.
+        handles["player-luis"].emit("message", { data: JSON.stringify({ type: "next" }) });
+        ok("ronda: no-anfitrión rechazado", handles["player-luis"].last().type === "error");
+
+        handles["player-ana"].emit("message", { data: JSON.stringify({ type: "next" }) });
+        const v4 = view("player-ana");
+        ok("ronda: siguiente empieza", v4.phase === "playing" && v4.round === 2);
+        ok("ronda: votos reiniciados", v4.pending.length === 4);
+
+        // Empate: el impostor no es el más votado en solitario.
+        const nuevoImpostor = players.find((p) => view(p.id).you.role === "impostor");
+        const otros = players.filter((p) => p.id !== nuevoImpostor.id);
+        handles[otros[0].id].emit("message", { data: JSON.stringify({ type: "vote", targetId: otros[1].id }) });
+        handles[otros[1].id].emit("message", { data: JSON.stringify({ type: "vote", targetId: otros[0].id }) });
+        handles[otros[2].id].emit("message", { data: JSON.stringify({ type: "vote", targetId: otros[0].id }) });
+        handles[nuevoImpostor.id].emit("message", { data: JSON.stringify({ type: "vote", targetId: otros[1].id }) });
+        const v5 = view("player-ana");
+        ok("empate: se escapa", v5.phase === "results" && v5.revealed.caught === false);
+        ok("empate: 2 votos máximo", v5.revealed.maxVotes === 2);
+
+        // El anfitrión puede forzar la revelación sin que vote nadie.
+        handles["player-ana"].emit("message", { data: JSON.stringify({ type: "next" }) });
+        handles["player-ana"].emit("message", { data: JSON.stringify({ type: "reveal" }) });
+        const v6 = view("player-ana");
+        ok("revelar: sin votos", v6.phase === "results" && v6.revealed.votes.length === 0);
+        ok("revelar: pendientes 4", v6.pending.length === 4);
+
+        // Reconexión: mismo playerId vuelve a su sitio.
+        lastPair = null;
+        try {
+          await room.fetch({
+            url: "http://test/ws?room=ABCD",
+            headers: { get: () => "websocket" },
+          });
+        } catch {
+          /* ignore */
+        }
+        const reconnected = lastPair[1];
+        reconnected.emit("message", {
+          data: JSON.stringify({ type: "join", playerId: "player-ana", name: "Ana" }),
+        });
+        const v7 = reconnected.last();
+        ok("reconexión: mantiene jugador", v7.players.length === 4 && v7.you.isHost === true);
+      } catch (error) {
+        results.push({ name: "excepción", pass: false, extra: String(error && error.stack ? error.stack : error) });
+      }
+
+      const failed = results.filter((r) => !r.pass);
+      document.getElementById("out").textContent = JSON.stringify(
+        { total: results.length, failed: failed.length, results },
+        null,
+        2,
+      );
+      window.__testResults = { total: results.length, failed: failed.length, results };
+    </script>
+  </body>
+</html>

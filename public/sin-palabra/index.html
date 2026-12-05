@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0e13" />
+    <title>Sin Palabra · dase</title>
+    <link rel="icon" href="/brand/dase-mark.svg" />
+    <link rel="stylesheet" href="/brand/brand.css" />
+    <link rel="stylesheet" href="/sin-palabra/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="brandbar">
+        <a class="brand" href="/" aria-label="dase — todos los juegos">
+          <img class="brand-logo" src="/brand/dase-logo.svg" alt="dase" width="168" height="48" />
+        </a>
+        <a class="brand-back" href="/">← Juegos</a>
+      </header>
+
+      <section id="home" class="screen">
+        <header class="hero">
+          <div class="logo">🕵️</div>
+          <h1>Sin Palabra</h1>
+          <p class="muted">Todos ven la misma palabra menos uno. Hablad y encontrad al impostor.</p>
+        </header>
+
+        <div class="card">
+          <label for="nameInput">Tu nombre</label>
+          <input id="nameInput" maxlength="20" placeholder="Ana" autocomplete="nickname" />
+
+          <button id="createBtn" class="btn primary wide">Crear sala</button>
+
+          <div class="divider"><span>o entra con un código</span></div>
+
+          <div class="row">
+            <input
+              id="codeInput"
+              class="code-input"
+              maxlength="8"
+              placeholder="ABCD"
+              autocapitalize="characters"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="joinBtn" class="btn">Entrar</button>
+          </div>
+        </div>
+
+        <p id="homeHint" class="hint" hidden></p>
+        <p class="footnote">Mínimo 4 jugadores. Sin registro, sin instalar nada.</p>
+      </section>
+
+      <section id="room" class="screen" hidden>
+        <header class="topbar">
+          <div class="chip"><span class="dot"></span> Sala <b id="roomCode">----</b></div>
+          <div class="top-actions">
+            <button id="copyBtn" class="btn ghost small">Copiar enlace</button>
+            <button id="leaveBtn" class="btn ghost small">Salir</button>
+          </div>
+        </header>
+
+        <div id="connBanner" class="banner" hidden></div>
+        <div id="content"></div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="/sin-palabra/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+name = "sin-palabra"
+main = "src/worker.js"
+compatibility_date = "2026-01-01"
+
+# Sirve la web desde el propio Worker (gratis, sin servidor aparte).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# El Worker gestiona los fallbacks de las dos SPA (hub y juego).
+not_found_handling = "none"
+# El Worker decide primero: /ws va a la sala y el resto a los assets.
+run_worker_first = true
+
+# Una instancia de GameRoom por cada código de sala.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
