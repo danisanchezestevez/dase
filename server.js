@@ -123,6 +123,12 @@ const server = http.createServer((req, res) => {
 
   fs.readFile(filePath, (err, data) => {
     if (err) {
+      // Un asset que no existe es un 404; solo las rutas de SPA tienen fallback.
+      if (path.extname(pathname)) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not found");
+        return;
+      }
       // Fallback de SPA: el juego tiene la suya; el resto va al hub.
       const fallback = pathname.startsWith("/sin-palabra") ? GAME_INDEX : HUB_INDEX;
       fs.readFile(fallback, (err2, html) => {

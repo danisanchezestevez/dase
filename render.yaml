@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: dase-sin-palabras
+    name: dase-juegos
     runtime: node
     plan: free
     region: frankfurt

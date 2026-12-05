@@ -53,13 +53,13 @@ de tu ordenador en la misma WiFi.
 2. Sube este proyecto a un repositorio **público** de GitHub.
 3. En Render: **New → Web Service → Public Git Repository**, pega la URL del repo.
 4. Configuración:
-   - Name: `dase-sin-palabras`
+   - Name: `dase-juegos`
    - Region: Frankfurt
    - Build Command: `npm install --omit=dev`
    - Start Command: `npm start`
    - Health Check Path: `/healthz`
    - Plan: Free
-5. Deploy. La URL será `https://dase-sin-palabras.onrender.com`.
+5. Deploy. La URL será `https://dase-juegos.onrender.com`.
 
 También puedes usar el Blueprint de `render.yaml` desde **New → Blueprint**.
 
